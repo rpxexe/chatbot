@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useClerk, useOrganization, useOrganizationList, useUser } from "@clerk/nextjs";
-import { Building2, Check, ChevronsUpDown, ExternalLink, LogOut, Plus, Trash2, UserRound } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, ExternalLink, Link2, LogOut, Plus, Trash2, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -81,6 +81,9 @@ export function ChatbotSwitcher({ token, kbs, kb, onSelect, onChange, onError }:
               <>
                 <DropdownMenuItem asChild>
                   <a href={`/widget?kb=${encodeURIComponent(kb.slug)}`} target="_blank" rel="noreferrer"><ExternalLink {...icon} />Open chat in new tab</a>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigator.clipboard.writeText(`${location.origin}/demo/${encodeURIComponent(kb.slug)}`).then(() => toast.success("Test link copied", { description: "Send it to anyone to try this chatbot." }), onError)}>
+                  <Link2 {...icon} />Copy test link
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={remove}><Trash2 {...icon} />Delete {kb.name}</DropdownMenuItem>

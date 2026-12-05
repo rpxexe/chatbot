@@ -2,8 +2,10 @@
 import { toast } from "sonner";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CodeBlock, EmbedGuide } from "@/components/embed-guide";
@@ -30,8 +32,41 @@ export function InstallPanel({ token, kb, onChange, onError }: Props) {
     } catch (err) { onError(err); } finally { setBusy(false); }
   }
 
+  // The chat on a page of its own: share it so customers can try the chatbot before it is on their website.
+  const testUrl = `${origin}/demo/${encodeURIComponent(kb.slug)}`;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = () => navigator.clipboard.writeText(testUrl).then(() => { setCopied(true); toast.success("Test link copied"); }, () => onError(new Error("Couldn’t copy. Select the link and copy it instead.")));
+
   return (
     <div className="flex flex-col gap-6">
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <div>
+            <h2 className="font-medium">Share a test link</h2>
+            <p className="text-sm text-muted-foreground">
+              Send this link to customers or teammates so they can try the chatbot in their browser, before it is on any website.
+              Their questions show up in Analytics.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Label htmlFor="test-link" className="sr-only">Test link</Label>
+            <Input id="test-link" readOnly value={origin ? testUrl : ""} className="bg-card font-mono text-xs" onFocus={(e) => e.target.select()} />
+            <div className="flex gap-2">
+              <Button type="button" onClick={copy} disabled={!origin}>
+                {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" strokeWidth={1.75} aria-hidden="true" />}{copied ? "Copied" : "Copy link"}
+              </Button>
+              <Button type="button" variant="outline" className="bg-card" asChild>
+                <a href={testUrl} target="_blank" rel="noreferrer"><ExternalLink className="size-4" strokeWidth={1.75} aria-hidden="true" />Open</a>
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div>
