@@ -4,6 +4,7 @@ import { parse as parseCsv } from "csv-parse/sync";
 import { parse as parseHtml, HTMLElement, TextNode, type Node } from "node-html-parser";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
+import { readSheet } from "read-excel-file/node";
 import type { SectionInput } from "./db.js";
 
 export class HttpError extends Error {
@@ -20,10 +21,13 @@ const MAX_SECTION = 2000;
 
 // ---------- text -> sections ----------
 
+const ABSOLUTE = /^(?:https?:\/\/|mailto:)/i;
+
 function stripMarkdown(s: string) {
   return s
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    // Links to a full web or mailto address stay as [text](url): the chat shows them as links. Relative ones can't work there.
+    .replace(/\[([^\]]+)\]\(([^)\s]*)[^)]*\)/g, (m, text, url) => (ABSOLUTE.test(url) ? `[${text}](${url})` : text))
     .replace(/(\*\*|__|`)/g, "")
     .replace(/^\s*>\s?/gm, "")
     .replace(/^\s*[-*+]\s+/gm, "• ");
@@ -95,6 +99,11 @@ export function htmlToMarkdown(html: string): { title: string | null; text: stri
     const h = /^h([1-6])$/.exec(tag);
     if (h) { out.push(`\n\n${"#".repeat(+h[1])} ${n.text.replace(/\s+/g, " ").trim()}\n\n`); return; }
     if (tag === "td" || tag === "th") { n.childNodes.forEach(walk); out.push(" | "); return; }
+    if (tag === "a") {
+      const href = n.getAttribute("href")?.trim() ?? "";
+      const text = n.text.replace(/\s+/g, " ").trim();
+      if (text && ABSOLUTE.test(href)) { out.push(text === href ? href : `[${text}](${href})`); return; }
+    }
     const block = BLOCK.has(tag);
     if (block) out.push(tag === "li" ? "\n- " : "\n\n");
     n.childNodes.forEach(walk);
@@ -116,17 +125,8 @@ export function csvToContent(text: string, name: string): Extracted {
   }
   if (rows.length === 0) throw new HttpError(422, "CSV has no data rows");
   const cols = Object.keys(rows[0]);
-  const col = (n: string) => cols.find((c) => c.toLowerCase() === n);
-  const q = col("question"), a = col("answer"), c = col("category"), k = col("keywords");
-  if (q && a) {
-    const faqs = rows
-      .filter((r) => r[q] && r[a])
-      .map((r) => ({
-        question: r[q],
-        answer: r[a],
-        category: (c && r[c]) || null,
-        keywords: k && r[k] ? r[k].split(/[;,|]/).map((s) => s.trim()).filter(Boolean) : [],
-      }));
+  const faqs = rowsToFaqs(rows);
+  if (faqs) {
     if (faqs.length === 0) throw new HttpError(422, "CSV has question/answer columns but no complete rows");
     return { kind: "faqs", faqs };
   }
@@ -136,6 +136,111 @@ export function csvToContent(text: string, name: string): Extracted {
   })).filter((s) => s.body);
   return { kind: "document", title: name, sections };
 }
+
+/** Rows with question and answer columns (any case) as FAQs; null when those columns are missing. */
+export function rowsToFaqs(rows: Record<string, string>[]): FaqRow[] | null {
+  const cols = Object.keys(rows[0] ?? {});
+  const col = (n: string) => cols.find((c) => c.trim().toLowerCase() === n);
+  const q = col("question"), a = col("answer"), c = col("category"), k = col("keywords");
+  if (!q || !a) return null;
+  return rows
+    .filter((r) => r[q]?.trim() && r[a]?.trim())
+    .map((r) => ({
+      question: r[q].trim(),
+      answer: r[a].trim(),
+      category: (c && r[c]?.trim()) || null,
+      keywords: k && r[k] ? r[k].split(/[;,|]/).map((s) => s.trim()).filter(Boolean) : [],
+    }));
+}
+
+// ---------- free text -> FAQs ----------
+
+const Q_MARK = /^(?:q(?:uestion)?\s*\d*\s*[:.)-])\s*/i;
+const A_MARK = /^(?:a(?:nswer)?\s*\d*\s*[:.)-])\s*/i;
+// Heading hashes, bullets, numbering ("1.", "3)") and bold, around a line's text.
+const clean = (line: string) => line.replace(/^#{1,6}\s+/, "").replace(/^(?:[-*+•]|\d{1,3}[.)])\s+/, "").replace(/\*\*|__/g, "").trim();
+
+/**
+ * FAQs found in plain text: lines starting "Q:" / "A:" when there are any, otherwise each line ending in "?" starts a
+ * question and the lines after it are its answer. A heading that isn't a question names the category of the FAQs
+ * below it. Text before the first question, and questions with no answer, are dropped.
+ */
+export function textToFaqs(text: string): FaqRow[] {
+  const lines = normalize(text).split("\n");
+  const marked = lines.some((l) => Q_MARK.test(clean(l)));
+  const out: FaqRow[] = [];
+  let cur: { question: string; answer: string[]; inAnswer: boolean; category: string | null } | null = null;
+  let category: string | null = null;
+  const flush = () => {
+    if (cur && cur.question && cur.answer.join("").trim()) {
+      out.push({ question: cur.question, answer: stripMarkdown(cur.answer.join("\n")).replace(/\n{3,}/g, "\n\n").trim(), category: cur.category, keywords: [] });
+    }
+    cur = null;
+  };
+  for (const raw of lines) {
+    const heading = /^#{1,6}\s/.test(raw);
+    const line = clean(raw);
+    if (marked) {
+      if (Q_MARK.test(line)) { flush(); cur = { question: line.replace(Q_MARK, ""), answer: [], inAnswer: false, category }; continue; }
+      if (cur && A_MARK.test(line)) { cur.inAnswer = true; cur.answer.push(line.replace(A_MARK, "")); continue; }
+      if (heading && !line.endsWith("?")) { flush(); category = line.slice(0, 100) || null; continue; }
+      if (!cur) continue;
+      if (cur.inAnswer) cur.answer.push(raw);
+      else if (line) cur.question += ` ${line}`;
+      continue;
+    }
+    if (line.endsWith("?") && line.length <= 300) { flush(); cur = { question: line, answer: [], inAnswer: true, category }; continue; }
+    if (heading) { flush(); category = line.slice(0, 100) || null; continue; }
+    if (cur) cur.answer.push(raw);
+  }
+  flush();
+  return out;
+}
+
+/** FAQs from an uploaded file, for FAQs > Import: spreadsheets by column, everything else by `textToFaqs`. */
+export async function extractFaqs(buf: Buffer, filename: string): Promise<FaqRow[]> {
+  const ext = filename.toLowerCase().split(".").pop() ?? "";
+  let faqs: FaqRow[] | null;
+  try {
+    switch (ext) {
+      case "csv": {
+        const r = csvToContent(buf.toString("utf8"), filename);
+        if (r.kind !== "faqs") throw new HttpError(422, "The CSV needs a question column and an answer column");
+        faqs = r.faqs;
+        break;
+      }
+      case "xlsx": {
+        const [head, ...body] = await readSheet(buf);
+        const names = (head ?? []).map((v) => String(v ?? ""));
+        faqs = rowsToFaqs(body.map((row) => Object.fromEntries(names.map((n, i) => [n, row[i] == null ? "" : String(row[i])]))));
+        if (!faqs) throw new HttpError(422, "The first sheet needs a question column and an answer column in its first row");
+        break;
+      }
+      case "docx": {
+        const { value } = await mammoth.convertToHtml({ buffer: buf });
+        faqs = textToFaqs(htmlToMarkdown(value).text);
+        break;
+      }
+      case "pdf": {
+        const { text } = await extractText(await getDocumentProxy(new Uint8Array(buf)), { mergePages: true });
+        faqs = textToFaqs(text);
+        break;
+      }
+      case "txt": case "md": case "markdown":
+        faqs = textToFaqs(buf.toString("utf8"));
+        break;
+      default:
+        throw new HttpError(415, `Unsupported file type ".${ext}". Supported: csv, xlsx, docx, pdf, txt, md`);
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(422, `Could not read ${filename}: ${(e as Error).message}`);
+  }
+  if (faqs.length === 0) throw new HttpError(422, NO_FAQS);
+  return faqs;
+}
+
+export const NO_FAQS = "No questions found. Put each question on its own line ending with ?, or start lines with Q: and A:";
 
 // ---------- dispatch ----------
 

@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { api, splitKeywords, type Category, type Faq, type Intent, type Token } from "./api";
 import { IntentSelect } from "./intents";
-import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ImportFaqs } from "./import-faqs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { EnabledSwitch, Hint, ItemCard, Meta, RowAction } from "./ui";
@@ -27,6 +28,7 @@ export function FaqsPanel({ token, kbId, categories, intents, version, onChange,
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [editing, setEditing] = useState<Faq | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   // A search or filter in flight: the current list stays, dimmed, until the new one arrives.
   const [loading, setLoading] = useState(true);
 
@@ -66,8 +68,10 @@ export function FaqsPanel({ token, kbId, categories, intents, version, onChange,
             {categories.map((c) => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Button variant="outline" className="bg-card" onClick={() => setImporting(true)}><Upload className="size-4" strokeWidth={1.75} aria-hidden="true" />Import</Button>
         <Button onClick={() => setEditing("new")}><Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />Add FAQ</Button>
       </div>
+      <ImportFaqs {...{ token, kbId, categories, onError }} open={importing} onOpenChange={setImporting} onDone={onChange} />
 
       {editing === "new" && (
         <Card><CardContent><FaqForm {...{ token, kbId, categories, intents, onError }} onDone={() => { setEditing(null); onChange(); }} onCancel={() => setEditing(null)} /></CardContent></Card>

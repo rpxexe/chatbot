@@ -100,7 +100,7 @@ function AddContent({ token, kbId, categories, onChange, onError }: Omit<Props, 
       } else {
         r = await api(token, `/kbs/${kbId}/documents`, "POST", { title, text, category: cat });
       }
-      toast.success(r.type === "faqs" ? `Imported ${r.count} FAQs` : `Added “${r.title}”`, r.type === "faqs" ? undefined : { description: `${r.sections} searchable section${r.sections === 1 ? "" : "s"}` });
+      toast.success(r.type === "faqs" ? `Imported ${r.count} FAQs${r.skipped ? `, skipped ${r.skipped} already there` : ""}` : `Added “${r.title}”`, r.type === "faqs" ? undefined : { description: `${r.sections} searchable section${r.sections === 1 ? "" : "s"}` });
       setFile(null); setUrl(""); setTitle(""); setText("");
       (e.target as HTMLFormElement).reset();
       onChange();
@@ -118,7 +118,7 @@ function AddContent({ token, kbId, categories, onChange, onError }: Omit<Props, 
           </ToggleGroup>
           {mode === "file" && (
             <>
-              <Label htmlFor="doc-file" className="block leading-normal">File <Hint>PDF, DOCX, TXT, Markdown or CSV, up to 20 MB. A CSV with question and answer columns imports as FAQs.</Hint></Label>
+              <Label htmlFor="doc-file" className="block leading-normal">File <Hint>PDF, DOCX, TXT, Markdown or CSV, up to 20 MB. A CSV with question and answer columns imports as FAQs. To import a list of FAQs from any file, use FAQs › Import.</Hint></Label>
               <Input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.markdown,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
             </>
           )}

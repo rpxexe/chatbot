@@ -2,14 +2,15 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { clerkMiddleware, getAuth } from "@clerk/express";
 import multer from "multer";
-import { pool, tx, categoryId, insertDocument, insertFaq, insertDefaultIntents } from "./db.js";
+import { pool, tx, categoryId, insertDocument, insertFaq, insertDefaultIntents, importFaqs, prepareFaqs } from "./db.js";
 import { chat, UUID } from "./context.js";
 import { EMAIL, offer, parseHandoff, REQUESTED_ANSWER, type HandoffSettings } from "./handoff.js";
 import { parseAppearance } from "./appearance.js";
 import { newTicketMail, replyMail, sendMail } from "./mail.js";
 import { logQuestion, markReviewed, report } from "./analytics.js";
-import { extract, extractFetched, markdownToSections, HttpError, type Extracted } from "./extract.js";
+import { extract, extractFaqs, extractFetched, markdownToSections, textToFaqs, HttpError, NO_FAQS, type Extracted } from "./extract.js";
 import { fetchUrl } from "./fetch-url.js";
+import { suggestStarters } from "./starters.js";
 import { DEFAULT_SYNONYMS } from "./engine/synonyms.js";
 import { storageEnabled, kbPrefix, putFile, getFile, deleteFile, deletePrefix } from "./storage.js";
 
@@ -441,6 +442,11 @@ adminRouter.delete("/intents/:id", async (req, res) => del("intents", req, res))
 
 // FAQs
 
+// Customize > "Pick from my content": a greeting and starter questions from the chatbot's FAQs. Saves nothing.
+adminRouter.get("/kbs/:kb/starters", async (req, res) => {
+  res.json(await suggestStarters(await kbFromParam(req)));
+});
+
 adminRouter.get("/kbs/:kb/faqs", async (req, res) => {
   const kb = await kbFromParam(req);
   const cat = str(req.query.category, "category", 100, false);
@@ -493,8 +499,8 @@ adminRouter.delete("/faqs/:id", async (req, res) => del("faqs", req, res));
 async function save(kbId: number, r: Extracted, category: string | null, sourceType: string, sourceName: string, fileKey: string | null = null) {
   return tx(async (c) => {
     if (r.kind === "faqs") {
-      for (const f of r.faqs) await insertFaq(c, { kbId, ...f, category: f.category ?? category });
-      return { type: "faqs" as const, count: r.faqs.length };
+      const { added, skipped } = await importFaqs(c, kbId, r.faqs, category);
+      return { type: "faqs" as const, count: added, skipped };
     }
     const id = await insertDocument(c, { kbId, title: r.title.slice(0, 300), category, sourceType, sourceName, sections: r.sections, fileKey });
     return { type: "document" as const, id, title: r.title, sections: r.sections.length };
@@ -565,6 +571,35 @@ adminRouter.post("/kbs/:kb/upload", upload.single("file"), async (req, res) => {
     if (fileKey) await deleteFile(fileKey);
     throw e;
   }
+});
+
+// FAQs > Import, step 1: find the FAQs in a file (CSV, Excel, Word, PDF, text) or pasted text. Saves nothing:
+// returns them with keywords picked and duplicates marked, for the user to review.
+adminRouter.post("/kbs/:kb/faqs/parse", upload.single("file"), async (req, res) => {
+  const kb = await kbFromParam(req);
+  let faqs;
+  if (req.file) faqs = await extractFaqs(req.file.buffer, req.file.originalname);
+  else {
+    faqs = textToFaqs(str(req.body?.text, "text", 500_000)!);
+    if (faqs.length === 0) throw new HttpError(422, NO_FAQS);
+  }
+  res.json(await prepareFaqs(pool, kb, faqs));
+});
+
+// FAQs > Import, step 2: add the reviewed FAQs. Questions the chatbot already has are skipped.
+adminRouter.post("/kbs/:kb/faqs/bulk", async (req, res) => {
+  const kb = await kbFromParam(req);
+  const list = req.body?.faqs;
+  if (!Array.isArray(list) || list.length === 0) throw bad("faqs must be a non-empty array");
+  if (list.length > 2000) throw bad("import at most 2000 FAQs at a time");
+  const faqs = list.map((f: any, i: number) => ({
+    question: str(f?.question, `faqs[${i}].question`, 1000)!,
+    answer: str(f?.answer, `faqs[${i}].answer`, 10000)!,
+    category: str(f?.category, `faqs[${i}].category`, 100, false),
+    keywords: keywords(f?.keywords),
+  }));
+  const category = str(req.body?.category, "category", 100, false);
+  res.status(201).json(await tx((c) => importFaqs(c, kb, faqs, category)));
 });
 
 // The original uploaded file, when S3 storage is configured. Always a download, never rendered.

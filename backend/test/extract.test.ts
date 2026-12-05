@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { chunk, markdownToSections, htmlToMarkdown, csvToContent, extract } from "../src/extract.js";
 
 test("markdown splits on headings, strips syntax, takes H1 as title", () => {
-  const md = "# Guide\nIntro **bold** [link](http://x).\n\n## Setup\n- step one\n- step two\n\n```\n# not a heading\n```\n## Empty\n";
+  const md = "# Guide\nIntro **bold** [link](http://x) and [page](/help).\n\n## Setup\n- step one\n- step two\n\n```\n# not a heading\n```\n## Empty\n";
   const r = markdownToSections(md);
   assert.equal(r.title, "Guide");
   assert.deepEqual(r.sections.map((s) => s.heading), ["Guide", "Setup"]);
-  assert.equal(r.sections[0].body, "Intro bold link.");
+  // Full addresses stay links for the chat; relative ones can't work there and keep only their text.
+  assert.equal(r.sections[0].body, "Intro bold [link](http://x) and page.");
+  assert.equal(htmlToMarkdown('<p>See <a href="https://x.com/a">returns</a>, <a href="/b">here</a>.</p>').text.trim(), "See [returns](https://x.com/a), here.");
   assert.match(r.sections[1].body, /• step one\n• step two/);
   assert.match(r.sections[1].body, /# not a heading/);
 });

@@ -1,7 +1,7 @@
 "use client";
 import { toast } from "sonner";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useClerk, useOrganization, useOrganizationList, useUser } from "@clerk/nextjs";
 import { Building2, Check, ChevronsUpDown, ExternalLink, LogOut, Plus, Trash2, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,13 +26,18 @@ export function ChatbotSwitcher({ token, kbs, kb, onSelect, onChange, onError }:
   const { isMobile } = useSidebar();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  // A ref, not only state: Enter pressed again before the re-render would otherwise create a second chatbot.
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true; setSaving(true);
     try {
       const { id } = await api(token, "/kbs", "POST", { name });
       setName(""); setCreating(false); onSelect(id); onChange(); toast.success(`Created “${name}”`);
-    } catch (err) { onError(err); }
+    } catch (err) { onError(err); } finally { busy.current = false; setSaving(false); }
   }
   async function remove() {
     if (!kb || !confirm(`Delete the chatbot "${kb.name}" with ALL its FAQs, documents, categories, intents, synonyms and conversations? This cannot be undone.`)) return;
@@ -97,7 +102,7 @@ export function ChatbotSwitcher({ token, kbs, kb, onSelect, onChange, onError }:
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setCreating(false)}>Cancel</Button>
-                <Button disabled={!name.trim()}>Create chatbot</Button>
+                <Button disabled={saving || !name.trim()}>{saving ? "Creating…" : "Create chatbot"}</Button>
               </DialogFooter>
             </form>
           </DialogContent>
