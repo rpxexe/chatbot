@@ -30,8 +30,9 @@ type Status = "open" | "closed" | "all";
 type Props = { token: Token; kb: Kb; onChange: () => void; onError: (e: unknown) => void };
 type Focus = { id: string } | null;
 
-// Agents need to see live-chat messages without reloading.
+// Agents need to see live-chat messages without reloading. An open conversation checks more often than the list.
 const REFRESH_MS = 5000;
+const THREAD_MS = 2000;
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const LEVEL: Record<Ticket["conversation"][number]["level"], string> = { high: "answered", medium: "low confidence", low: "not answered" };
 
@@ -218,7 +219,7 @@ function Thread({ id, token, onClose, onChange, onError }: { id: string; token: 
   const load = useCallback(() => api<Ticket>(token, `/tickets/${id}`).then(setT).catch(onError), [token, id, onError]);
   useEffect(() => {
     load();
-    const timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+    const timer = setInterval(() => { if (!document.hidden) load(); }, THREAD_MS);
     return () => clearInterval(timer);
   }, [load]);
 
@@ -236,10 +237,11 @@ function Thread({ id, token, onClose, onChange, onError }: { id: string; token: 
     setPending(text);
     setReply("");
     try {
-      const r = await api<{ emailed: boolean; emailFailed: boolean }>(token, `/tickets/${id}/messages`, "POST", { message: text, ...(t?.email ? { email: emailTo } : {}) });
+      const r = await api<{ messages: Message[]; emailed: boolean; emailFailed: boolean }>(token, `/tickets/${id}/messages`, "POST", { message: text, ...(t?.email ? { email: emailTo } : {}) });
       if (r.emailed) toast.success(`Reply sent to ${t!.email}`);
       if (r.emailFailed) toast.warning("Saved, but the email didn’t send", { description: "The visitor sees it in the chat if it is still open. The reason is in the backend log." });
-      await load();
+      // The reply returns the thread, so no second request; replying also reopens a closed conversation.
+      setT((cur) => cur && { ...cur, messages: r.messages, status: "open" });
       onChange();
     }
     catch (err) { setReply(text); onError(err); }

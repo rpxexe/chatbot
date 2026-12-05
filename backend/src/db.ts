@@ -6,6 +6,9 @@ import type { FaqRow } from "./extract.js";
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? "postgres://chatbot:chatbot@localhost:5432/chatbot",
+  // A new TLS connection to a remote database takes seconds; pg's default drops idle ones after 10s.
+  idleTimeoutMillis: 5 * 60_000,
+  keepAlive: true,
 });
 
 type Db = pg.Pool | pg.PoolClient;

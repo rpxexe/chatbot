@@ -221,6 +221,13 @@ test("FAQ import: parse pasted text, keywords picked, duplicates skipped", async
   const st = await (await req("GET", `/admin/kbs/${kb}/starters`)).json();
   assert.ok(st.suggestions.includes("Can I pay by invoice?") && st.suggestions.length <= 4);
   assert.match(st.greeting, /billing/);
+
+  // Select several > Delete.
+  const all = await (await req("GET", `/admin/kbs/${kb}/faqs?category=Billing`)).json();
+  assert.equal((await req("POST", `/admin/kbs/${kb}/faqs/delete`, { ids: [] })).status, 400);
+  const d = await req("POST", `/admin/kbs/${kb}/faqs/delete`, { ids: all.map((f: any) => f.id) });
+  assert.deepEqual([d.status, await d.json()], [200, { deleted: 2 }]);
+  assert.deepEqual(await (await req("GET", `/admin/kbs/${kb}/faqs?category=Billing`)).json(), []);
 });
 
 test("manual document from text, section edit", async () => {
@@ -442,7 +449,7 @@ test("tenants: each sees and changes only its own chatbots", async () => {
       ["PATCH", `/admin/intents/${intent.id}`, { enabled: false }], ["PATCH", `/admin/sections/${section.id}`, { body: "changed" }],
       ["GET", `/admin/documents/${doc.id}`], ["GET", `/admin/documents/${doc.id}/file`],
       ["DELETE", `/admin/sections/${section.id}`], ["DELETE", `/admin/documents/${doc.id}`], ["DELETE", `/admin/faqs/${faq.id}`],
-      ["DELETE", `/admin/kbs/${kbA}`],
+      ["DELETE", `/admin/kbs/${kbA}`], ["POST", `/admin/kbs/${kbA}/faqs/delete`, { ids: [faq.id] }],
     ];
     for (const [method, path, body] of attempts) assert.equal((await req(method, path, body, b)).status, 404, `${method} ${path}`);
 

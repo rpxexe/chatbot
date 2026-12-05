@@ -41,7 +41,7 @@ type Thread = { id: string; live: boolean; lastId: number };
 
 type Saved = { conversationId?: string; messages: Msg[]; thread: Thread | null };
 
-const POLL_MS = 5000;
+const POLL_MS = 2000;
 const MAX_STORED = 50;
 /** The chat bar's look, shared by every message box (dashboard Test panel, Handoff replies). Pair with aria-busy. */
 export const CHAT_INPUT = "chat-input relative overflow-hidden rounded-xl bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-[border-color,box-shadow] duration-300 dark:bg-card has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot=input-group-control]:focus-visible]:shadow-[0_6px_20px_-8px_color-mix(in_oklch,var(--brand)_45%,transparent),0_1px_2px_rgb(0_0_0/0.05)]";
