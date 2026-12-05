@@ -1,8 +1,9 @@
 // Imports a CSV of FAQs (question, answer, category, keywords) into one chatbot, straight into the database.
-// The same parser as Documents > Upload file. Questions the chatbot already has are skipped, so it can be re-run.
+// The same parser and insert as Documents > Upload file. Questions the chatbot already has are skipped, so it can be
+// re-run, and empty keywords are picked automatically.
 //   npm run import-faqs -- <chatbot slug> <file.csv>
 import { readFileSync } from "node:fs";
-import { pool, tx, insertFaq } from "./db.js";
+import { pool, tx, importFaqs } from "./db.js";
 import { csvToContent } from "./extract.js";
 
 const [slug, file] = process.argv.slice(2);
@@ -17,17 +18,7 @@ if (parsed.kind !== "faqs") throw new Error(`${file} needs question and answer c
 const { rows: [kb] } = await pool.query("SELECT id, name FROM knowledge_bases WHERE slug = $1", [slug]);
 if (!kb) throw new Error(`no chatbot with slug "${slug}"`);
 
-const added = await tx(async (c) => {
-  const { rows } = await c.query("SELECT lower(question) AS q FROM faqs WHERE kb_id = $1", [kb.id]);
-  const have = new Set(rows.map((r) => r.q as string));
-  let n = 0;
-  for (const f of parsed.faqs) {
-    if (have.has(f.question.toLowerCase())) continue;
-    await insertFaq(c, { kbId: kb.id, ...f });
-    n++;
-  }
-  return n;
-});
+const { added, skipped } = await tx((c) => importFaqs(c, kb.id, parsed.faqs));
 
-console.log(`${kb.name} (${slug}): added ${added} FAQs, skipped ${parsed.faqs.length - added} already there.`);
+console.log(`${kb.name} (${slug}): added ${added} FAQs, skipped ${skipped} already there.`);
 await pool.end();

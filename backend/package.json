@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "seed": "tsx --env-file-if-exists=.env src/seed.ts",
     "import-faqs": "tsx --env-file-if-exists=.env src/import-faqs.ts",
+    "seed-footnote": "tsx --env-file-if-exists=.env src/seed-footnote.ts",
     "test": "tsx --env-file-if-exists=.env --test test/*.test.ts"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "multer": "^2.5.0",
     "node-html-parser": "^9.0.7",
     "pg": "^8.23.1",
+    "read-excel-file": "^9.3.20",
     "stemmer": "^2.0.1",
     "unpdf": "^2.2.1"
   },

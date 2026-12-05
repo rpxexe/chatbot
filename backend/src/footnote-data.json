@@ -1,0 +1,189 @@
+{
+  "appearance": {
+    "title": "Footnote",
+    "greeting": "Hi! I'm Footnote's own help chatbot. Ask me how Footnote works, what it answers from, or how to add it to your website.",
+    "suggestions": ["What is Footnote?", "Does Footnote use AI?", "How do I add it to my website?", "What happens when it can't answer?"]
+  },
+  "faqs": [
+    {
+      "category": "About Footnote",
+      "question": "What is Footnote?",
+      "answer": "Footnote is a help chatbot for your website. It answers visitors from your own FAQs and documents, names the source of every answer, asks when it isn't sure, and hands off to a person when it can't help. One line of code puts its chat button on any site.",
+      "keywords": ["footnote", "about", "overview", "what it does", "help chatbot", "explain"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "What does the name Footnote mean?",
+      "answer": "Like a footnote in a book, every answer points to where it came from. Footnote only answers from your own FAQs and articles, and shows which one each answer was quoted from.",
+      "keywords": ["name", "meaning", "why called", "footnote", "origin"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "Who can use Footnote?",
+      "answer": "Any business or team with a website and recurring questions from visitors: online shops, SaaS products, agencies, schools, clinics and support teams. If you can write the answers down, Footnote can give them.",
+      "keywords": ["audience", "businesses", "use case", "suitable", "small business", "industries", "right for me"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "Does Footnote use AI or an LLM?",
+      "answer": "No. Footnote uses search, not generative AI: no LLM, no embeddings and no AI APIs. It matches each question against your content with full-text search, synonyms, typo correction and intent patterns, so it never makes up an answer and there is no per-message API cost.",
+      "keywords": ["ai", "llm", "gpt", "chatgpt", "openai", "machine learning", "embeddings", "artificial intelligence", "generative"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "Can Footnote make up answers or hallucinate?",
+      "answer": "No. Every answer is quoted from one of your FAQs or documents, and the chat names the source. When nothing matches well, it offers “Did you mean” suggestions or a way to reach a person instead of guessing.",
+      "keywords": ["hallucinate", "invent", "wrong answer", "accurate", "reliable", "trust", "made up"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "How does Footnote find the right answer?",
+      "answer": "It scores your FAQs and document sections against the question using several signals: full-text relevance, your keywords, exact phrases, similarity to the FAQ question and typo-tolerant matching. Synonyms link your visitors' words to yours, and follow-ups like “what about international orders?” are read in the context of the previous question.",
+      "keywords": ["how it works", "matching", "search", "ranking", "score", "algorithm"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "Does Footnote understand misspellings and different wording?",
+      "answer": "Yes. Typos are corrected against the words in your content, synonyms bridge different wording (like “money back” and “refund”), and filler such as “can I” or “I want to know” is ignored. You can add your own synonyms in the dashboard.",
+      "keywords": ["typo", "misspelling", "spelling", "wording", "synonyms", "paraphrase", "similar question"]
+    },
+    {
+      "category": "About Footnote",
+      "question": "What languages does Footnote support?",
+      "answer": "Footnote's matching is tuned for English: its word stemming and filler words are English. Content in other languages can still be matched word for word, but typo and synonym handling work best in English.",
+      "keywords": ["language", "languages", "multilingual", "english", "translate"]
+    },
+    {
+      "category": "Getting started",
+      "question": "How do I get started with Footnote?",
+      "answer": "Sign up and your dashboard opens. Create a chatbot, add the FAQs and documents it may answer from, test it in the preview, then paste its one-line embed code on your website. The Setup guide in the dashboard walks you through each step.",
+      "keywords": ["start", "sign up", "begin", "onboarding", "first steps", "register", "account"]
+    },
+    {
+      "category": "Getting started",
+      "question": "Can I run several chatbots from one account?",
+      "answer": "Yes. Each chatbot has its own FAQs, documents, settings and embed code, so one account can run several websites or brands. Switch between them at the top of the dashboard sidebar.",
+      "keywords": ["multiple", "several", "chatbots", "many sites", "brands", "switch"]
+    },
+    {
+      "category": "Getting started",
+      "question": "Can my team share one dashboard?",
+      "answer": "Yes. Your organization is your workspace: invite teammates to it and they see the same chatbots, content, analytics and handoff conversations. Switch between your personal account and organizations from the account menu.",
+      "keywords": ["team", "teammates", "organization", "workspace", "invite", "collaborate", "colleagues"]
+    },
+    {
+      "category": "Content",
+      "question": "What content can Footnote answer from?",
+      "answer": "Only what you give it: FAQs you write or import, and documents you upload as PDF, Word, Markdown, plain text or CSV. You can also import a web page by its address or paste text. Footnote never answers from anything else.",
+      "keywords": ["content", "sources", "knowledge base", "upload", "documents", "pdf", "word", "markdown"]
+    },
+    {
+      "category": "Content",
+      "question": "How do I add FAQs in bulk?",
+      "answer": "In the FAQs tab, choose Import. Upload a CSV or Excel file with question and answer columns, a Word, PDF or text file of questions and answers, or paste them as text. You review the questions found before they're added, keywords are picked automatically, and questions you already have are skipped.",
+      "keywords": ["bulk", "import", "csv", "excel", "spreadsheet", "many faqs", "upload faqs"]
+    },
+    {
+      "category": "Content",
+      "question": "Can I import a page from my website?",
+      "answer": "Yes. In the Documents tab, choose Website URL and paste the page address. Footnote reads the page's text, splits it into sections by its headings, and answers from them.",
+      "keywords": ["url", "web page", "website", "import page", "crawl", "link"]
+    },
+    {
+      "category": "Content",
+      "question": "What are keywords and do I need them?",
+      "answer": "Keywords are extra words that point to an FAQ, like “money back” for a refund question. They help when visitors use words that aren't in the question or answer. Imported FAQs get keywords picked automatically, and you can edit them anytime.",
+      "keywords": ["keywords", "tags", "terms", "boost"]
+    },
+    {
+      "category": "Content",
+      "question": "What are synonyms and intents?",
+      "answer": "Synonyms link words that mean the same to your visitors, like “parcel” and “package”. Intents catch what someone wants to do from fixed word patterns, like greeting the bot or asking for a person, and can reply directly.",
+      "keywords": ["synonyms", "intents", "patterns", "small talk", "greetings"]
+    },
+    {
+      "category": "Content",
+      "question": "How do I test my chatbot before going live?",
+      "answer": "Use the Test panel in the dashboard. Ask real questions, including vague and misspelled ones, and see the answer, its source and its match score. If the wrong answer wins, reword the FAQ question or add keywords.",
+      "keywords": ["test", "preview", "try", "check", "before launch"]
+    },
+    {
+      "category": "Installation",
+      "question": "How do I add Footnote to my website?",
+      "answer": "Copy the embed code from the Install tab and paste it just before </body> on every page that should show the chat. It's one script tag, and the Docs page has step-by-step guides for common platforms.",
+      "keywords": ["install", "embed", "script tag", "add to site", "setup", "widget", "code", "integrate"]
+    },
+    {
+      "category": "Installation",
+      "question": "Does Footnote work with WordPress, Shopify, Wix or Webflow?",
+      "answer": "Yes. Footnote works on any site where you can add a script tag. The Docs page has step-by-step guides for plain HTML, React, Next.js, Vue and Nuxt, Angular, WordPress, Shopify, Webflow, Wix, Squarespace and Google Tag Manager.",
+      "keywords": ["wordpress", "shopify", "wix", "webflow", "squarespace", "react", "next.js", "vue", "angular", "tag manager", "platform", "cms", "website builder"]
+    },
+    {
+      "category": "Installation",
+      "question": "Can I stop other websites from showing my chatbot?",
+      "answer": "Yes. In the Install tab, list your website addresses, one per line. Browsers then refuse to show your chatbot anywhere else. List the www and bare domain separately if you use both.",
+      "keywords": ["allowed websites", "domains", "security", "restrict", "other sites", "whitelist"]
+    },
+    {
+      "category": "Installation",
+      "question": "Why doesn't the chat button appear on my site?",
+      "answer": "Check that the script tag is on the page, that data-kb is your chatbot's id, and that your site is in the allowed websites list if you set one. If it works locally but not live, add the live address and clear any page cache.",
+      "keywords": ["not showing", "missing", "invisible", "button", "troubleshoot", "problem", "doesn't appear"]
+    },
+    {
+      "category": "Installation",
+      "question": "Can I open the chat from my own button?",
+      "answer": "Yes. Once loaded, the widget adds window.chatbotWidget. Call window.chatbotWidget.open() from your own “Chat with us” button, close() to close it, or destroy() to remove it.",
+      "keywords": ["own button", "open chat", "javascript", "api", "programmatically", "custom trigger"]
+    },
+    {
+      "category": "Customization",
+      "question": "Can I customize how the widget looks?",
+      "answer": "Yes. In the Customize tab choose the theme, brand color, background, text and message colors, button icon and corner, the panel title, greeting and starter questions. A live preview shows the real widget, and changes apply on your site after Save.",
+      "keywords": ["customize", "theme", "colors", "branding", "design", "look", "appearance", "style"]
+    },
+    {
+      "category": "Customization",
+      "question": "Can I change the greeting and starter questions?",
+      "answer": "Yes, in the Customize tab. Write your own, or use Pick from my content to fill them from your FAQs, starting with the ones visitors ask most.",
+      "keywords": ["greeting", "welcome message", "starter questions", "suggestions", "first message"]
+    },
+    {
+      "category": "Handoff",
+      "question": "What happens when Footnote can't answer?",
+      "answer": "It says so instead of guessing, offers close matches as “Did you mean” suggestions, and shows the ways to reach a person that you've switched on: email, WhatsApp, a contact form, a ticket to your team or a live chat.",
+      "keywords": ["no answer", "can't answer", "fallback", "unknown question", "don't know"]
+    },
+    {
+      "category": "Handoff",
+      "question": "Can visitors talk to a real person?",
+      "answer": "Yes. Visitors can ask for a person anytime. Depending on what you switch on in the Handoff tab, they can chat live with an agent, leave a message for an email reply, or use WhatsApp or your contact form.",
+      "keywords": ["human", "person", "agent", "live chat", "talk to someone", "real person", "support team", "escalate"]
+    },
+    {
+      "category": "Handoff",
+      "question": "How does my team reply to visitors?",
+      "answer": "Conversations handed off to your team appear in the Handoff tab with a notification. Reply there: in a live chat the visitor sees it in the widget, otherwise they get your reply by email.",
+      "keywords": ["reply", "respond", "tickets", "inbox", "notifications", "answer visitors"]
+    },
+    {
+      "category": "Analytics",
+      "question": "How do I see what visitors ask?",
+      "answer": "The Analytics tab lists what visitors asked and how the chatbot answered, including the questions it couldn't answer. Turn any of them into an FAQ in one click, and the next visitor gets an answer.",
+      "keywords": ["analytics", "reports", "unanswered", "insights", "questions asked", "statistics", "stats"]
+    },
+    {
+      "category": "Privacy and security",
+      "question": "Is my data safe with Footnote?",
+      "answer": "Your content is only used to answer your own visitors, each workspace sees only its own chatbots, and no content or questions are sent to AI providers, because Footnote doesn't use any. You can also limit which websites may show your chatbot.",
+      "keywords": ["privacy", "security", "data", "safe", "gdpr", "secure", "confidential"]
+    },
+    {
+      "category": "Privacy and security",
+      "question": "Does Footnote store visitor conversations?",
+      "answer": "Questions are logged for your analytics, and handoff conversations are kept so your team can reply. The chat itself is kept in the visitor's browser tab only, so it survives page loads but disappears when they close the tab.",
+      "keywords": ["store", "conversations", "logs", "history", "retention", "visitor data"]
+    }
+  ]
+}

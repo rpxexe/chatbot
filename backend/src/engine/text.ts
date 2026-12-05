@@ -9,7 +9,7 @@ export const STOPWORDS = new Set(
    own same she should so some such than that the their theirs them themselves then there these they this those through to
    too under until very was we were what when where which while who whom why will with would you your yours yourself
    yourselves get gets got getting want wants wanted need needs please tell know like let lets im ive id youre dont cant
-   wont doesnt isnt arent didnt hi hello thanks thank also really many`.split(/\s+/).filter(Boolean),
+   wont doesnt isnt arent didnt whats hows wheres whos thats theres hi hello thanks thank also really many`.split(/\s+/).filter(Boolean),
 );
 
 export function normalize(s: string) {
@@ -65,4 +65,31 @@ export function editDistance(a: string, b: string, max: number) {
     prev = cur;
   }
   return prev[b.length];
+}
+
+/** For each stem, how many of `texts` contain it. The document frequencies `autoKeywords` weighs words against. */
+export function docFreq(texts: string[]) {
+  const df = new Map<string, number>();
+  for (const t of texts) for (const s of new Set(analyze(t))) df.set(s, (df.get(s) ?? 0) + 1);
+  return df;
+}
+
+/**
+ * Keywords for an FAQ without an LLM: TF-IDF over the chatbot's FAQs. Question words count three times (as the
+ * title field does in search) and words most FAQs share score low. Returns readable lowercase words, one per stem.
+ */
+export function autoKeywords(question: string, answer: string, df: Map<string, number>, docCount: number, max = 5) {
+  const scores = new Map<string, { word: string; score: number }>();
+  const add = (text: string, weight: number) => {
+    for (const w of words(text)) {
+      if (w.length < 3 || /^\d+$/.test(w) || STOPWORDS.has(w)) continue;
+      const s = stem(w);
+      const score = weight * Math.log(1 + docCount / (1 + (df.get(s) ?? 0)));
+      const cur = scores.get(s);
+      if (cur) cur.score += score; else scores.set(s, { word: w, score });
+    }
+  };
+  add(question, 3);
+  add(answer, 1);
+  return [...scores.values()].sort((a, b) => b.score - a.score).slice(0, max).map((x) => x.word);
 }

@@ -330,9 +330,9 @@ function PrimaryCta({ size, variant = "default" }: { size: "sm" | "lg"; variant?
   );
 }
 
-// The landing page's own chatbot (demo card and floating widget): its slug from the dashboard's chatbot switcher.
+// The landing page's own chatbot (demo card and floating widget), created by `npm run seed-footnote` in backend/.
 // NEXT_PUBLIC_DEMO_KB overrides it; set it to "default" for the built-in sample store.
-const DEMO_KB = process.env.NEXT_PUBLIC_DEMO_KB || "footnote-bd0daa";
+const DEMO_KB = process.env.NEXT_PUBLIC_DEMO_KB || "footnote";
 const SAMPLE: Demo = {
   subtitle: "Ask about refunds, shipping or accounts",
   intro: "This demo answers from a sample store's help articles.",

@@ -140,8 +140,24 @@ export class SearchIndex {
     return out.sort((a, b) => b.sim - a.sim || b.df - a.df || a.stem.localeCompare(b.stem)).slice(0, 2);
   }
 
+  /**
+   * Two typed words whose run-together form the knowledge base uses ("foot note" for "footnote", "log in" for "login"),
+   * joined when they aren't both words it knows on their own: then the split was a typo, not a phrase.
+   */
+  private joinSplit(ws: string[]) {
+    const out: string[] = [];
+    for (let i = 0; i < ws.length; i++) {
+      const next = ws[i + 1];
+      if (next && this.df.has(stem(ws[i] + next)) && !(this.known(stem(ws[i])) && this.known(stem(next)))) {
+        out.push(ws[i] + next);
+        i++;
+      } else out.push(ws[i]);
+    }
+    return out;
+  }
+
   analyzeQuery(raw: string): Query {
-    const surface = words(raw).filter((w) => !STOPWORDS.has(w));
+    const surface = this.joinSplit(words(raw).filter((w) => !STOPWORDS.has(w)));
     const tokens = surface.map(stem);
     const concepts: Concept[] = tokens.map((t, i) => {
       const alts: Alt[] = [{ stems: [t], weight: 1, label: surface[i] }];

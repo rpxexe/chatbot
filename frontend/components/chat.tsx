@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUp, BookOpen, Check, Copy, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -98,6 +98,21 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
     setThreadState(t);
   };
   const add = (...m: Msg[]) => setMessages((all) => [...all, ...m]);
+
+  // Scrolling is ours, not the scroller's autoScroll: that pinned the very bottom, so a long answer opened on its last
+  // line, and the handoff form scrolled by itself (autofocus). After each change, the item named in `follow` comes
+  // into view: content that fits scrolls to the bottom, a long answer stops with the question that asked it at the top.
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const follow = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = follow.current;
+    const vp = viewportRef.current;
+    follow.current = null;
+    const el = id && vp?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+    if (!vp || !el) return;
+    const top = el.getBoundingClientRect().top - vp.getBoundingClientRect().top + vp.scrollTop - 16;
+    vp.scrollTo({ top: Math.min(top, vp.scrollHeight - vp.clientHeight), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [messages, busy, form]);
   // Messages restored from storage appear at once; only new ones pop in, and only new replies notify the widget.
   const restored = useRef(new Set<string>());
 
@@ -136,12 +151,16 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
     if (!t) return;
     const fresh = list.filter((m) => m.id > t.lastId);
     if (!fresh.length) return;
-    add(...fresh.filter((m) => m.author === "agent").map((m): Msg => ({ id: uid(), role: "agent", text: m.body })));
+    const agent = fresh.filter((m) => m.author === "agent").map((m): Msg => ({ id: uid(), role: "agent", text: m.body }));
+    if (agent.length) follow.current = agent[0].id;
+    add(...agent);
     setThread({ ...t, lastId: fresh.at(-1)!.id });
   }
 
   function closeThread() {
-    add(bot("Our team has closed this conversation. You can keep asking me questions."));
+    const m = bot("Our team has closed this conversation. You can keep asking me questions.");
+    follow.current = m.id;
+    add(m);
     setThread(null);
   }
 
@@ -175,7 +194,9 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
   async function ask(text: string, demoQuestion = false) {
     text = text.trim();
     if (!text || busy) return;
-    add({ id: uid(), role: "user", text });
+    const question = uid();
+    follow.current = question;
+    add({ id: question, role: "user", text });
     setInput("");
     setBusy(true);
     try {
@@ -185,8 +206,10 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
         body: JSON.stringify({ message: text, kb: chatbot ?? kb(), conversationId: conversationId.current, preview: preview || demoQuestion }),
       }));
       conversationId.current = data.conversationId;
+      follow.current = question;
       add({ id: uid(), role: "bot", text: data.answer, found: data.found, clarification: data.clarification, source: data.source, related: data.related ?? [], handoff: data.handoff });
     } catch (e) {
+      follow.current = question;
       add(bot(`Something went wrong: ${(e as Error).message}`));
     } finally {
       setBusy(false);
@@ -195,7 +218,9 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
 
   async function sendToTeam(text: string) {
     const t = threadRef.current!;
-    add({ id: uid(), role: "user", text });
+    const sent = uid();
+    follow.current = sent;
+    add({ id: sent, role: "user", text });
     setInput("");
     setBusy(true);
     try {
@@ -205,6 +230,7 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
       if (res.status === 409 || res.status === 404) return closeThread();
       sync((await json(res)).messages);
     } catch {
+      follow.current = sent;
       add(bot("Sorry, your message didn’t reach our team. Please try again."));
     } finally {
       setBusy(false);
@@ -256,6 +282,7 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
 
   function openTicket(question: string, live: boolean) {
     if (threadRef.current) return inputRef.current?.focus();
+    follow.current = "ticket-form";
     setForm({ question, live });
   }
 
@@ -285,7 +312,7 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
       onPointerDown={() => { if (demo.current) { stopDemo(); setInput(""); } }}
       onKeyDownCapture={() => { if (demo.current) { stopDemo(); setInput(""); } }}
     >
-      <MessageScrollerProvider autoScroll>
+      <MessageScrollerProvider>
         <div className="relative min-h-0 flex-1">
           {messages.length === 0 && !form && !greeting ? (
             <div className="mx-auto flex h-full max-w-2xl flex-col gap-6 overflow-y-auto px-4 py-8 sm:px-6">
@@ -295,7 +322,7 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
           ) : (
             <MessageScroller>
               {/* data-lenis-prevent: wheel scrolls the conversation, not the smooth-scrolled page around it. */}
-              <MessageScrollerViewport data-lenis-prevent>
+              <MessageScrollerViewport ref={viewportRef} data-lenis-prevent>
                 <MessageScrollerContent role="log" aria-live="polite" aria-busy={busy} className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
                   {/* The greeting always opens the thread, as the first bot message. Not stored, so it follows data-greeting. */}
                   {greeting && (
@@ -333,7 +360,7 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
                           <MessageContent>
                             <MessageHeader className="px-0">Support team</MessageHeader>
                             <Bubble variant="outline">
-                              <BubbleContent className="whitespace-pre-wrap">{m.text}</BubbleContent>
+                              <BubbleContent className="whitespace-pre-wrap"><Linked text={m.text} /></BubbleContent>
                             </Bubble>
                           </MessageContent>
                         </Message>
@@ -361,8 +388,10 @@ export function Chat({ empty, greeting, suggestions = [], storageKey, autoplay =
                         onCancel={() => setForm(null)}
                         onOpened={(t, message, email, list) => {
                           setForm(null);
+                          const sent = uid();
+                          follow.current = sent;
                           add(
-                            { id: uid(), role: "user", text: message },
+                            { id: sent, role: "user", text: message },
                             bot(t.live ? "Thanks. An agent will reply here shortly. Keep this window open." : `Thanks. Your message is with our team. They’ll reply to ${email}.`),
                           );
                           setThread(t);
@@ -465,7 +494,7 @@ function BotMessage({ m, onAsk, onTicket, busy, sources }: { m: BotMsg; onAsk: (
       <MessageContent className="gap-3">
         {/* Signature: an answer quoted from the help articles carries the green rule and its source. */}
         <div className={cn("border-l-2 pl-4", source ? "border-brand" : "border-transparent")}>
-          <p className={cn("whitespace-pre-wrap", !m.found && "text-subtle")}>{m.text}</p>
+          <p className={cn("whitespace-pre-wrap", !m.found && "text-subtle")}><Linked text={m.text} /></p>
           {source && (
             <Trace className="mt-2">
               <TraceLine>
@@ -491,12 +520,34 @@ function BotMessage({ m, onAsk, onTicket, busy, sources }: { m: BotMsg; onAsk: (
         )}
         {m.found && (
           <MessageFooter className="pl-[18px]">
-            <CopyAction text={m.text} />
+            <CopyAction text={m.text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)")} />
           </MessageFooter>
         )}
       </MessageContent>
     </Message>
   );
+}
+
+// [text](url), a bare web address, or an email address. Only http(s) and mailto: content can't smuggle in javascript: links.
+const LINK = /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)|(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+
+/** Answer text with its links clickable. Opens in a new tab: inside the widget frame the page itself must not navigate. */
+export function Linked({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(LINK)) {
+    out.push(text.slice(last, m.index));
+    const [whole, label, href, bare, email] = m;
+    const url = href ?? bare ?? `mailto:${email}`;
+    out.push(
+      <a key={m.index} href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand underline underline-offset-4 break-words hover:opacity-80">
+        {label ?? bare ?? email}
+      </a>,
+    );
+    last = m.index + whole.length;
+  }
+  out.push(text.slice(last));
+  return out;
 }
 
 function CopyAction({ text }: { text: string }) {
@@ -522,6 +573,17 @@ function CopyAction({ text }: { text: string }) {
 /** "Talk to a person" and the knowledge base's channels. Expanded at once when the visitor asked for a person. */
 function HandoffOptions({ h, onTicket }: { h: NonNullable<Handoff>; onTicket: (q: string, live: boolean) => void }) {
   const [open, setOpen] = useState(h.reason === "requested");
+  // Opening the options (a click, after the answer was scrolled to) grows the message: keep the new buttons in view.
+  const ref = useRef<HTMLDivElement>(null);
+  const opened = useRef(open);
+  useEffect(() => {
+    if (!open || opened.current) return;
+    opened.current = true;
+    const el = ref.current, vp = el?.closest<HTMLElement>("[data-slot=message-scroller-viewport]");
+    if (!el || !vp) return;
+    const below = el.getBoundingClientRect().bottom - vp.getBoundingClientRect().bottom + 16;
+    if (below > 0) vp.scrollBy({ top: below, behavior: "smooth" });
+  }, [open]);
   const links = [
     h.whatsapp && { label: "WhatsApp", href: `https://wa.me/${h.whatsapp}?text=${encodeURIComponent(h.question)}` },
     h.contactUrl && { label: "Contact form", href: h.contactUrl },
@@ -530,7 +592,7 @@ function HandoffOptions({ h, onTicket }: { h: NonNullable<Handoff>; onTicket: (q
   const pill = "h-auto py-1.5 font-normal";
   if (!open) return <div className="pl-[18px]"><Button type="button" variant="outline" size="sm" className={pill} onClick={() => setOpen(true)}>Talk to a person</Button></div>;
   return (
-    <div className="flex flex-wrap gap-2 pl-[18px]">
+    <div ref={ref} className="flex flex-wrap gap-2 pl-[18px]">
       {h.live && <Button type="button" variant="outline" size="sm" className={pill} onClick={() => onTicket(h.question, true)}>Chat with an agent</Button>}
       {h.ticket && <Button type="button" variant="outline" size="sm" className={pill} onClick={() => onTicket(h.question, false)}>Get a reply by email</Button>}
       {links.map((l) => (
@@ -558,6 +620,9 @@ function TicketForm({ question, live, chatbot, conversationId, onCancel, onOpene
   const [name, setName] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // Not autoFocus: focusing scrolls the browser's own way, against the chat's scroll to this form.
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { messageRef.current?.focus({ preventScroll: true }); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -581,7 +646,7 @@ function TicketForm({ question, live, chatbot, conversationId, onCancel, onOpene
       <p className="text-sm text-subtle">{live ? "An agent will reply here. Leave your email in case you can’t wait." : "Send us your question. Our team will email you the answer."}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="t-msg">Your message</Label>
-        <Textarea id="t-msg" rows={3} maxLength={2000} required value={message} onChange={(e) => setMessage(e.target.value)} autoFocus />
+        <Textarea id="t-msg" ref={messageRef} rows={3} maxLength={2000} required value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="t-email">{live ? "Email (optional)" : "Email"}</Label>

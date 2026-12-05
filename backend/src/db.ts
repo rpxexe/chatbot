@@ -1,6 +1,8 @@
 import pg from "pg";
 import { migrations } from "./schema.js";
 import { DEFAULT_INTENTS } from "./engine/intents.js";
+import { autoKeywords, docFreq } from "./engine/text.js";
+import type { FaqRow } from "./extract.js";
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? "postgres://chatbot:chatbot@localhost:5432/chatbot",
@@ -94,4 +96,34 @@ export async function insertFaq(
     [f.kbId, f.question, f.answer, f.keywords, await categoryId(db, f.kbId, f.category), f.enabled ?? true, f.intentId ?? null],
   );
   return rows[0].id as number;
+}
+
+/**
+ * FAQs about to be imported, checked against the chatbot: `duplicate` when it already has the question (or it came
+ * earlier in the batch), and empty keywords picked by TF-IDF over the batch plus the FAQs it already has.
+ */
+export async function prepareFaqs(db: Db, kbId: number, faqs: FaqRow[]) {
+  const { rows } = await db.query("SELECT question, answer FROM faqs WHERE kb_id = $1", [kbId]);
+  const seen = new Set(rows.map((r) => (r.question as string).trim().toLowerCase()));
+  const texts = [...rows, ...faqs].map((f) => `${f.question} ${f.answer}`);
+  const df = docFreq(texts);
+  return faqs.map((f) => {
+    const key = f.question.trim().toLowerCase();
+    const duplicate = seen.has(key);
+    seen.add(key);
+    // Same limits as one FAQ saved by hand, so a long section of a document can't fail the import.
+    return { ...f, question: f.question.slice(0, 1000), answer: f.answer.slice(0, 10000), keywords: f.keywords.length ? f.keywords : autoKeywords(f.question, f.answer, df, texts.length), duplicate };
+  });
+}
+
+/** Adds the FAQs the chatbot doesn't have yet, with keywords filled in. `category` applies to rows without one. */
+export async function importFaqs(db: Db, kbId: number, faqs: FaqRow[], category: string | null = null) {
+  const prepared = await prepareFaqs(db, kbId, faqs);
+  let added = 0;
+  for (const f of prepared) {
+    if (f.duplicate) continue;
+    await insertFaq(db, { kbId, question: f.question, answer: f.answer, keywords: f.keywords, category: f.category ?? category });
+    added++;
+  }
+  return { added, skipped: prepared.length - added };
 }

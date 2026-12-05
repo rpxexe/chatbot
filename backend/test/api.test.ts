@@ -189,12 +189,38 @@ test("uploads: markdown becomes searchable sections; CSV FAQs import", async () 
   const csv = new FormData();
   csv.append("file", new Blob(["question,answer,keywords\nWhere is my parcel?,Check the tracking link in your email.,tracking;parcel\n"]), "faqs.csv");
   const c = await req("POST", `/admin/kbs/${kb}/upload`, csv);
-  assert.deepEqual(await c.json(), { type: "faqs", count: 1 });
+  assert.deepEqual(await c.json(), { type: "faqs", count: 1, skipped: 0 });
   assert.equal((await chat("track my parcel", slug)).answer, "Check the tracking link in your email.");
 
   const badType = new FormData();
   badType.append("file", new Blob(["MZ"]), "virus.exe");
   assert.equal((await req("POST", `/admin/kbs/${kb}/upload`, badType)).status, 415);
+});
+
+test("FAQ import: parse pasted text, keywords picked, duplicates skipped", async () => {
+  const text = "## Billing\nCan I pay by invoice?\nYes, invoices are available on the yearly plan.\n\nWhich cards do you accept?\nVisa, Mastercard and Amex.";
+  const p = await req("POST", `/admin/kbs/${kb}/faqs/parse`, { text });
+  assert.equal(p.status, 200);
+  const found = await p.json();
+  assert.deepEqual(found.map((f: any) => [f.question, f.category, f.duplicate]), [
+    ["Can I pay by invoice?", "Billing", false], ["Which cards do you accept?", "Billing", false],
+  ]);
+  assert.ok(found[0].keywords.includes("invoice"));
+
+  const b = await req("POST", `/admin/kbs/${kb}/faqs/bulk`, { faqs: found.map(({ duplicate, ...f }: any) => f) });
+  assert.deepEqual([b.status, await b.json()], [201, { added: 2, skipped: 0 }]);
+  assert.equal((await chat("pay with an invoice", slug)).answer, "Yes, invoices are available on the yearly plan.");
+
+  const again = await (await req("POST", `/admin/kbs/${kb}/faqs/parse`, { text })).json();
+  assert.ok(again.every((f: any) => f.duplicate));
+  const b2 = await req("POST", `/admin/kbs/${kb}/faqs/bulk`, { faqs: again.map(({ duplicate, ...f }: any) => f) });
+  assert.deepEqual(await b2.json(), { added: 0, skipped: 2 });
+
+  assert.equal((await req("POST", `/admin/kbs/${kb}/faqs/parse`, { text: "no questions in here" })).status, 422);
+
+  const st = await (await req("GET", `/admin/kbs/${kb}/starters`)).json();
+  assert.ok(st.suggestions.includes("Can I pay by invoice?") && st.suggestions.length <= 4);
+  assert.match(st.greeting, /billing/);
 });
 
 test("manual document from text, section edit", async () => {

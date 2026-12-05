@@ -223,10 +223,7 @@ function Dashboard({ token, account, onUnauthorized }: { token: Token; account: 
           <div className={cn("mx-auto grid max-w-[1480px] items-start gap-8", kb && DOCKED.includes(tab) && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
             <div className="min-w-0">
               {kbs && kbs.length === 0 && (
-                <div className="max-w-md">
-                  <h1 className="text-2xl font-medium">No chatbots yet</h1>
-                  <p className="mt-2 text-subtle">Create one with New chatbot, then add the FAQs and documents it may answer from.</p>
-                </div>
+                <FirstChatbot token={token} onError={fail} onCreated={(id) => { selectKb(id); setTab("setup"); bump(); }} />
               )}
               {kb && (
                 <>
@@ -269,6 +266,65 @@ function Dashboard({ token, account, onUnauthorized }: { token: Token; account: 
         </Sheet>
       )}
     </SidebarProvider>
+  );
+}
+
+const FIRST_STEPS: [LucideIcon, string, string][] = [
+  [BookOpenText, "Add your content", "FAQs it quotes word for word, and documents it answers from"],
+  [FlaskConical, "Test the answers", "Ask questions as a visitor would before anyone sees it"],
+  [Plug, "Put it on your site", "One line of code, on the websites you allow"],
+];
+
+/** Shown when the account has no chatbots: create the first one right here instead of hunting for the sidebar menu. */
+function FirstChatbot({ token, onCreated, onError }: { token: Token; onCreated: (id: number) => void; onError: (e: unknown) => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  // A ref, not only state: Enter pressed again before the re-render would otherwise create a second chatbot.
+  const sending = useRef(false);
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const { id } = await api(token, "/kbs", "POST", { name: name.trim() });
+      toast.success(`Created “${name.trim()}”`);
+      onCreated(id);
+    } catch (err) { onError(err); } finally { sending.current = false; setBusy(false); }
+  }
+  return (
+    // Height of the viewport minus the header and page padding, so it centers without scrolling.
+    <section className="mx-auto flex min-h-[calc(100svh-7.5rem)] max-w-2xl flex-col justify-center">
+      <Logo className="h-9 self-start" />
+      <h1 className="mt-5 text-2xl font-medium">Create your first chatbot</h1>
+      <p className="mt-2 text-subtle">It answers your visitors from the FAQs and documents you give it, and nothing else. Name it after the site or team it serves.</p>
+
+      <form onSubmit={create} className="mt-6 flex flex-col gap-2">
+        <Label htmlFor="first-kb-name">Name</Label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input id="first-kb-name" className="bg-card" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Northwind support" maxLength={100} autoFocus required />
+          <Button disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create chatbot"}</Button>
+        </div>
+      </form>
+
+      <p className="mt-8 text-sm text-subtle">After that</p>
+      <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+        {FIRST_STEPS.map(([Icon, title, text], i) => (
+          <li key={title}>
+            <Card className="h-full gap-0 py-0">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2">
+                  <Icon className="size-4 text-subtle" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="ml-auto font-mono text-xs text-muted-foreground">{i + 1}</span>
+                </div>
+                <span className="mt-3 block text-sm font-medium">{title}</span>
+                <span className="mt-1 block text-xs text-subtle">{text}</span>
+              </CardContent>
+            </Card>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

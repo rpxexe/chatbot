@@ -25,7 +25,7 @@ export function SetupGuide({ kb, onGo, onTest }: { kb: Kb; onGo: (tab: Go) => vo
   const steps: Step[] = [
     {
       title: "Add what the chatbot may answer from",
-      body: "Write FAQs for the questions you get most, in your customers’ words. Upload policies, guides and help pages as documents: PDF, Word, Markdown, text, a CSV of FAQs, or a web address. The chatbot never answers from anything else.",
+      body: "Write FAQs for the questions you get most, in your customers’ words, or import a list of them from a spreadsheet, Word, PDF or pasted text. Upload policies, guides and help pages as documents: PDF, Word, Markdown, text or a web address. The chatbot never answers from anything else.",
       done: kb.faq_count + kb.document_count > 0,
       actions: [{ label: "Add FAQs", to: "faqs" }, { label: "Add documents", to: "documents" }],
     },

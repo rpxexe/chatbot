@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, BellDot, Bot, Check, Play, CircleHelp, Headphones, MessageCircle, MessageSquare,
-  MessagesSquare, RotateCcw, X, type LucideIcon,
+  MessagesSquare, RotateCcw, Sparkles, X, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,6 +52,18 @@ export function CustomizePanel({ token, kb, onChange, onError }: Props) {
       toast.success("Appearance saved", { description: "Live on your website on the next page load." });
       onChange();
     } catch (err) { onError(err); } finally { setBusy(false); }
+  }
+
+  // Fills the greeting and starters from the chatbot's FAQs (most asked first). Unsaved, so the owner can edit first.
+  const [picking, setPicking] = useState(false);
+  async function pick() {
+    setPicking(true);
+    try {
+      const r = await api<{ greeting: string; suggestions: string[] }>(token, `/kbs/${kb.id}/starters`);
+      set({ greeting: r.greeting });
+      setStarters(r.suggestions.join("\n"));
+      toast.success(r.suggestions.length ? "Greeting and starter questions filled in" : "Greeting filled in", { description: r.suggestions.length ? "Edit them if you like, then save." : "Add FAQs to get starter questions too." });
+    } catch (err) { onError(err); } finally { setPicking(false); }
   }
 
   // Back to the defaults in the form and preview; the website keeps the saved look until Save.
@@ -140,6 +152,9 @@ export function CustomizePanel({ token, kb, onChange, onError }: Props) {
                     <EnabledSwitch label={a.sources === false ? "Hidden" : "Shown"} checked={a.sources !== false} onChange={(v) => set({ sources: v })} />
                   </Field>
                 </div>
+                <Button type="button" variant="outline" size="sm" className="self-start bg-card" onClick={pick} disabled={picking}>
+                  <Sparkles className="size-3.5" strokeWidth={1.75} aria-hidden="true" />Pick from my content
+                </Button>
                 <Field label="Greeting" htmlFor="c-greeting" hint="The first message visitors see">
                   <Textarea id="c-greeting" rows={2} maxLength={300} placeholder="Ask a question in your own words. My answers come from our help articles." value={a.greeting ?? ""} onChange={(e) => set({ greeting: e.target.value })} />
                 </Field>
