@@ -53,6 +53,21 @@ export function FaqsPanel({ token, kbId, categories, intents, version, onChange,
     try { await api(token, `/faqs/${f.id}`, "DELETE"); toast.success("FAQ deleted"); onChange(); } catch (e) { onError(e); }
   }
 
+  // Ids picked with the checkboxes. Only those in the current list count, so a search or filter never deletes hidden FAQs.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const chosen = faqs?.filter((f) => selected.has(f.id)) ?? [];
+  const allChosen = !!faqs?.length && chosen.length === faqs.length;
+  const pick = (id: number, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  async function removeChosen() {
+    if (!confirm(`Delete ${chosen.length} FAQ${chosen.length === 1 ? "" : "s"}? This can't be undone.`)) return;
+    try {
+      const r = await api<{ deleted: number }>(token, `/kbs/${kbId}/faqs/delete`, "POST", { ids: chosen.map((f) => f.id) });
+      toast.success(`Deleted ${r.deleted} FAQ${r.deleted === 1 ? "" : "s"}`);
+      setSelected(new Set());
+      onChange();
+    } catch (e) { onError(e); }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -91,10 +106,20 @@ export function FaqsPanel({ token, kbId, categories, intents, version, onChange,
       )}
       {faqs?.length === 0 && !loading && <p className="text-muted-foreground">No FAQs{q || cat ? " match" : " yet"}</p>}
       {faqs && faqs.length > 0 && (
-        <Meta className="flex items-center gap-1.5 font-mono tabular-nums">
-          {faqs.length} {faqs.length === 1 ? "FAQ" : "FAQs"}
-          {loading && <Loader2 className="size-3 animate-spin" aria-label="Updating" />}
-        </Meta>
+        <div className="flex min-h-8 items-center gap-3">
+          <input type="checkbox" className="size-4 accent-primary" aria-label="Select all FAQs shown" checked={allChosen}
+            ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && !allChosen; }}
+            onChange={(e) => setSelected(e.target.checked ? new Set(faqs.map((f) => f.id)) : new Set())} />
+          <Meta className="flex items-center gap-1.5 font-mono tabular-nums">
+            {chosen.length > 0 ? `${chosen.length} of ${faqs.length} selected` : `${faqs.length} ${faqs.length === 1 ? "FAQ" : "FAQs"}`}
+            {loading && <Loader2 className="size-3 animate-spin" aria-label="Updating" />}
+          </Meta>
+          {chosen.length > 0 && (
+            <Button variant="destructive" size="sm" className="ml-auto" onClick={removeChosen}>
+              <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />Delete {chosen.length}
+            </Button>
+          )}
+        </div>
       )}
       <ul className={cn("flex flex-col gap-2 transition-opacity", loading && faqs && "opacity-60")} aria-busy={loading}>
         {faqs?.map((f) => (
@@ -104,6 +129,8 @@ export function FaqsPanel({ token, kbId, categories, intents, version, onChange,
             ) : (
               <>
                 <div className="flex items-start gap-3">
+                  <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" aria-label={`Select "${f.question}"`}
+                    checked={selected.has(f.id)} onChange={(e) => pick(f.id, e.target.checked)} />
                   <div className="min-w-0 flex-1">
                     <h3 className="item-title font-medium">{f.question}</h3>
                     <p className="mt-1 line-clamp-2 text-subtle">{f.answer}</p>

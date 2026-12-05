@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { api, type Category, type Token } from "./api";
-import { Hint, Meta, RowAction } from "./ui";
+import { EnabledSwitch, Hint, Meta, RowAction } from "./ui";
 
 type Found = { question: string; answer: string; category: string | null; keywords: string[]; duplicate: boolean };
 
@@ -32,6 +32,7 @@ export function ImportFaqs({ token, kbId, categories, open, onOpenChange, onDone
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [category, setCategory] = useState("");
+  const [headings, setHeadings] = useState(true);
   const [found, setFound] = useState<Found[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,8 +44,8 @@ export function ImportFaqs({ token, kbId, categories, open, onOpenChange, onDone
     e.preventDefault();
     setBusy(true);
     try {
-      let body: FormData | { text: string };
-      if (mode === "file") { body = new FormData(); body.append("file", file!); } else body = { text };
+      let body: FormData | { text: string; headings: boolean };
+      if (mode === "file") { body = new FormData(); body.append("file", file!); body.append("headings", String(headings)); } else body = { text, headings };
       setFound(await api<Found[]>(token, `/kbs/${kbId}/faqs/parse`, "POST", body));
     } catch (err) { onError(err); } finally { setBusy(false); }
   }
@@ -94,6 +95,7 @@ export function ImportFaqs({ token, kbId, categories, open, onOpenChange, onDone
                 <Textarea id="faq-text" value={text} onChange={(e) => setText(e.target.value)} rows={10} className="max-h-[50svh] overflow-y-auto" placeholder={"How do I get a refund?\nRefunds go back to the original card within 14 days.\n\nHow long does delivery take?\n3 to 5 working days."} required />
               </>
             )}
+            <EnabledSwitch checked={headings} onChange={setHeadings} label="Use headings as categories: a heading above questions, or a short title line when the file has several" />
           </form>
         ) : (
           <>

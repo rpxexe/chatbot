@@ -44,6 +44,22 @@ test("textToFaqs reads question lines, headings as categories, and drops the pre
   ]);
 });
 
+test("textToFaqs reads plain title lines before questions as categories (PDF, text)", () => {
+  const text = "Shipping\nHow long does delivery take?\n3 to 5 days.\nOur hours are\nMonday to Friday\nCan I track it?\nYes.\nReturns & refunds\nCan I return a sale item?\nOpening hours\nYes, within 30 days.\n";
+  assert.deepEqual(textToFaqs(text).map((f) => [f.question, f.answer, f.category]), [
+    ["How long does delivery take?", "3 to 5 days.\nOur hours are\nMonday to Friday", "Shipping"],
+    ["Can I track it?", "Yes.", "Shipping"],
+    ["Can I return a sale item?", "Opening hours\nYes, within 30 days.", "Returns & refunds"],
+  ]);
+});
+
+test("textToFaqs ignores a lone plain title line, and all headings when switched off", () => {
+  const lone = "How long does delivery take?\n3 to 5 days.\nSee you soon\nCan I track it?\nYes.\n";
+  assert.deepEqual(textToFaqs(lone).map((f) => [f.answer, f.category]), [["3 to 5 days.\nSee you soon", null], ["Yes.", null]]);
+  const md = "## Shipping\nHow long does delivery take?\n3 to 5 days.\n## Returns\nCan I return it?\nYes.\n";
+  assert.deepEqual(textToFaqs(md, false).map((f) => [f.answer, f.category]), [["3 to 5 days.", null], ["Yes.", null]]);
+});
+
 test("rowsToFaqs maps columns in any case and splits keywords", () => {
   assert.equal(rowsToFaqs([{ Title: "x", Body: "y" }]), null);
   assert.deepEqual(rowsToFaqs([{ Question: " Hi? ", ANSWER: "Hello", Keywords: "a; b,c" }, { Question: "Empty?", ANSWER: "" }]), [

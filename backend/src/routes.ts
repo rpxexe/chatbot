@@ -574,13 +574,16 @@ adminRouter.post("/kbs/:kb/upload", upload.single("file"), async (req, res) => {
 });
 
 // FAQs > Import, step 1: find the FAQs in a file (CSV, Excel, Word, PDF, text) or pasted text. Saves nothing:
-// returns them with keywords picked and duplicates marked, for the user to review.
+// returns them with keywords picked and duplicates marked, for the user to review. `headings: false` skips
+// categories from headings in documents and text.
 adminRouter.post("/kbs/:kb/faqs/parse", upload.single("file"), async (req, res) => {
   const kb = await kbFromParam(req);
+  // Off sends `false` in JSON, or "false" as a form field next to a file.
+  const headings = String(req.body?.headings) !== "false";
   let faqs;
-  if (req.file) faqs = await extractFaqs(req.file.buffer, req.file.originalname);
+  if (req.file) faqs = await extractFaqs(req.file.buffer, req.file.originalname, headings);
   else {
-    faqs = textToFaqs(str(req.body?.text, "text", 500_000)!);
+    faqs = textToFaqs(str(req.body?.text, "text", 500_000)!, headings);
     if (faqs.length === 0) throw new HttpError(422, NO_FAQS);
   }
   res.json(await prepareFaqs(pool, kb, faqs));
@@ -600,6 +603,17 @@ adminRouter.post("/kbs/:kb/faqs/bulk", async (req, res) => {
   }));
   const category = str(req.body?.category, "category", 100, false);
   res.status(201).json(await tx((c) => importFaqs(c, kb, faqs, category)));
+});
+
+// FAQs > select several > Delete. Only FAQs of this chatbot are deleted; other ids are ignored.
+adminRouter.post("/kbs/:kb/faqs/delete", async (req, res) => {
+  const kb = await kbFromParam(req);
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 5000 || !ids.every((i) => Number.isSafeInteger(i) && i > 0)) {
+    throw bad("ids must be a non-empty array of FAQ ids");
+  }
+  const { rowCount } = await pool.query("DELETE FROM faqs WHERE kb_id = $1 AND id = ANY($2::int[])", [kb, ids]);
+  res.json({ deleted: rowCount });
 });
 
 // The original uploaded file, when S3 storage is configured. Always a download, never rendered.

@@ -157,18 +157,29 @@ export function rowsToFaqs(rows: Record<string, string>[]): FaqRow[] | null {
 
 const Q_MARK = /^(?:q(?:uestion)?\s*\d*\s*[:.)-])\s*/i;
 const A_MARK = /^(?:a(?:nswer)?\s*\d*\s*[:.)-])\s*/i;
+const TITLE = /^\p{Lu}[\p{L}&/'’ -]{0,59}$/u;
 // Heading hashes, bullets, numbering ("1.", "3)") and bold, around a line's text.
 const clean = (line: string) => line.replace(/^#{1,6}\s+/, "").replace(/^(?:[-*+•]|\d{1,3}[.)])\s+/, "").replace(/\*\*|__/g, "").trim();
 
 /**
  * FAQs found in plain text: lines starting "Q:" / "A:" when there are any, otherwise each line ending in "?" starts a
  * question and the lines after it are its answer. A heading that isn't a question names the category of the FAQs
- * below it. Text before the first question, and questions with no answer, are dropped.
+ * below it. Text before the first question, and questions with no answer, are dropped. `headings: false` ignores
+ * headings, so no category comes from the text.
  */
-export function textToFaqs(text: string): FaqRow[] {
+export function textToFaqs(text: string, headings = true): FaqRow[] {
   const lines = normalize(text).split("\n");
   const marked = lines.some((l) => Q_MARK.test(clean(l)));
+  if (!headings) return parseFaqs(lines, marked, false, false).out;
+  // Plain title lines count as headings only when the file has 2 or more: a lone one is likelier the end of an answer.
+  const guessed = parseFaqs(lines, marked, true, true);
+  return guessed.plain >= 2 ? guessed.out : parseFaqs(lines, marked, true, false).out;
+}
+
+/** One pass of `textToFaqs`. `headings` names categories after headings; `guess` also treats plain title lines as headings. */
+function parseFaqs(lines: string[], marked: boolean, headings: boolean, guess: boolean) {
   const out: FaqRow[] = [];
+  let plain = 0;
   let cur: { question: string; answer: string[]; inAnswer: boolean; category: string | null } | null = null;
   let category: string | null = null;
   const flush = () => {
@@ -177,28 +188,42 @@ export function textToFaqs(text: string): FaqRow[] {
     }
     cur = null;
   };
-  for (const raw of lines) {
-    const heading = /^#{1,6}\s/.test(raw);
+  const isQuestion = (line: string) => (marked ? Q_MARK.test(line) : line.endsWith("?") && line.length <= 300);
+  // A short title-like line ("Shipping & returns") right before a question, once the current answer has text and its
+  // last line ended a sentence: the heading of a PDF, plain text, or Word file without heading styles.
+  const plainHeading = (i: number, line: string) => {
+    if (!TITLE.test(line) || line.split(/\s+/).length > 5) return false;
+    if (cur && !cur.answer.join("").trim()) return false;
+    const next = lines.slice(i + 1).map(clean).find(Boolean);
+    if (!next || !isQuestion(next)) return false;
+    const prev = lines[i - 1]?.trim();
+    return !prev || /[.!?:)"”]$/.test(prev);
+  };
+  for (const [i, raw] of lines.entries()) {
     const line = clean(raw);
+    const isPlain = guess && !/^#{1,6}\s/.test(raw) && plainHeading(i, line);
+    const heading = /^#{1,6}\s/.test(raw) || isPlain;
+    const named = headings ? line.slice(0, 100) || null : null;
+    if (isPlain) plain++;
     if (marked) {
       if (Q_MARK.test(line)) { flush(); cur = { question: line.replace(Q_MARK, ""), answer: [], inAnswer: false, category }; continue; }
       if (cur && A_MARK.test(line)) { cur.inAnswer = true; cur.answer.push(line.replace(A_MARK, "")); continue; }
-      if (heading && !line.endsWith("?")) { flush(); category = line.slice(0, 100) || null; continue; }
+      if (heading && !line.endsWith("?")) { flush(); category = named; continue; }
       if (!cur) continue;
       if (cur.inAnswer) cur.answer.push(raw);
       else if (line) cur.question += ` ${line}`;
       continue;
     }
     if (line.endsWith("?") && line.length <= 300) { flush(); cur = { question: line, answer: [], inAnswer: true, category }; continue; }
-    if (heading) { flush(); category = line.slice(0, 100) || null; continue; }
+    if (heading) { flush(); category = named; continue; }
     if (cur) cur.answer.push(raw);
   }
   flush();
-  return out;
+  return { out, plain };
 }
 
 /** FAQs from an uploaded file, for FAQs > Import: spreadsheets by column, everything else by `textToFaqs`. */
-export async function extractFaqs(buf: Buffer, filename: string): Promise<FaqRow[]> {
+export async function extractFaqs(buf: Buffer, filename: string, headings = true): Promise<FaqRow[]> {
   const ext = filename.toLowerCase().split(".").pop() ?? "";
   let faqs: FaqRow[] | null;
   try {
@@ -218,16 +243,16 @@ export async function extractFaqs(buf: Buffer, filename: string): Promise<FaqRow
       }
       case "docx": {
         const { value } = await mammoth.convertToHtml({ buffer: buf });
-        faqs = textToFaqs(htmlToMarkdown(value).text);
+        faqs = textToFaqs(htmlToMarkdown(value).text, headings);
         break;
       }
       case "pdf": {
         const { text } = await extractText(await getDocumentProxy(new Uint8Array(buf)), { mergePages: true });
-        faqs = textToFaqs(text);
+        faqs = textToFaqs(text, headings);
         break;
       }
       case "txt": case "md": case "markdown":
-        faqs = textToFaqs(buf.toString("utf8"));
+        faqs = textToFaqs(buf.toString("utf8"), headings);
         break;
       default:
         throw new HttpError(415, `Unsupported file type ".${ext}". Supported: csv, xlsx, docx, pdf, txt, md`);
